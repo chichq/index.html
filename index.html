@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agrupador PDD v2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+  :root{
+    --bg:#0d0f14;--surface:#161921;--border:#252a35;
+    --accent:#00e5ff;--accent2:#ff6b35;--accent3:#a78bfa;
+    --text:#e2e8f0;--muted:#64748b;
+    --success:#22c55e;--warn:#f59e0b;--danger:#ef4444;--card:#1a1f2e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;padding:24px;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,255,.03)1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.03)1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+  .wrap{position:relative;z-index:1;max-width:1280px;margin:0 auto;}
+  header{display:flex;align-items:center;gap:16px;margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border);}
+  .logo{background:var(--accent);color:var(--bg);font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:11px;padding:6px 10px;letter-spacing:2px;}
+  .logo-ver{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.3);padding:3px 8px;border-radius:2px;}
+  h1{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700;color:var(--accent);}
+  h1 span{color:var(--muted);font-weight:400;}
+  .tabs{display:flex;margin-bottom:24px;border-bottom:1px solid var(--border);}
+  .tab-btn{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;letter-spacing:1px;padding:10px 24px;cursor:pointer;transition:all .2s;text-transform:uppercase;margin-bottom:-1px;}
+  .tab-btn:hover{color:var(--text);}.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+  .tab-panel{display:none;}.tab-panel.active{display:block;}
+
+  .upload-zone{border:2px dashed var(--border);border-radius:4px;padding:40px 24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);position:relative;overflow:hidden;}
+  .upload-zone::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,229,255,.05)0%,transparent 60%);pointer-events:none;}
+  .upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:#1a1f2e;}
+  .upload-zone input{display:none;}.upload-zone p{color:var(--muted);font-size:14px;line-height:1.6;}.upload-zone strong{color:var(--accent);}
+  .upload-icon{font-size:36px;margin-bottom:10px;display:block;}
+  .controls{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;margin:16px 0;align-items:end;}
+  label{font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  select,input[type=text]{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:13px;border-radius:3px;outline:none;transition:border-color .2s;}
+  select:focus,input:focus{border-color:var(--accent);}select option{background:var(--surface);}
+  button{background:var(--accent);color:var(--bg);border:none;padding:10px 20px;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:12px;letter-spacing:1px;cursor:pointer;border-radius:3px;transition:all .15s;white-space:nowrap;}
+  button:hover{background:#33eaff;transform:translateY(-1px);}button:active{transform:translateY(0);}
+  button.sec{background:transparent;border:1px solid var(--border);color:var(--muted);}button.sec:hover{border-color:var(--accent);color:var(--accent);background:transparent;}
+  button.purple{background:var(--accent3);color:var(--bg);}button.purple:hover{background:#c4b5fd;}
+  button.danger-btn{background:transparent;border:1px solid rgba(239,68,68,.3);color:var(--danger);}button.danger-btn:hover{border-color:var(--danger);background:rgba(239,68,68,.05);}
+
+  .stats{display:flex;gap:14px;padding:14px 20px;background:var(--surface);border:1px solid var(--border);border-radius:3px;margin-bottom:16px;flex-wrap:wrap;}
+  .stat{font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .stat span{font-weight:700;margin-right:5px;}.stat em{color:var(--muted);font-style:normal;}
+  .c-blue span{color:var(--accent);}.c-purple span{color:var(--accent3);}.c-green span{color:var(--success);}
+  .c-warn span{color:var(--warn);}.c-red span{color:var(--danger);}.c-gray span{color:var(--muted);}
+  .c-cyan span{color:#22d3ee;}.c-orange span{color:#fb923c;}
+
+  /* aba 1 */
+  .cities{display:flex;flex-direction:column;gap:16px;}
+  .city-card{background:var(--card);border:1px solid var(--border);border-radius:4px;overflow:hidden;animation:fadeUp .3s ease both;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+  .city-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);cursor:pointer;user-select:none;}
+  .city-name{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:13px;color:var(--accent);display:flex;align-items:center;gap:10px;}
+  .badge{font-size:10px;padding:2px 8px;border-radius:20px;background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.3);color:var(--accent);}
+  .groups{padding:12px 16px;display:flex;flex-direction:column;gap:10px;}
+  .group{background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:12px 14px;}
+  .group-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .group-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;}
+  .group-count{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent2);}
+  .of-string{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border);padding:8px 10px;border-radius:2px;word-break:break-all;line-height:1.6;user-select:all;}
+  .copy-btn{margin-top:8px;background:transparent;border:1px solid var(--border);color:var(--muted);font-size:10px;padding:5px 12px;letter-spacing:.5px;}
+  .copy-btn:hover{border-color:var(--success);color:var(--success);background:transparent;transform:none;}
+  .copy-btn.copied{border-color:var(--success);color:var(--success);}
+  .copy-all-city{background:transparent;border:1px solid rgba(0,229,255,.2);color:var(--accent);font-size:10px;padding:4px 12px;letter-spacing:.5px;}
+  .copy-all-city:hover{background:rgba(0,229,255,.05);transform:none;}
+  .arrow{transition:transform .2s;color:var(--muted);font-size:10px;}.arrow.open{transform:rotate(180deg);}
+  .export-bar{display:flex;gap:10px;margin-top:24px;padding-top:20px;border-top:1px solid var(--border);flex-wrap:wrap;}
+  .filter-row{display:flex;gap:10px;margin-bottom:16px;}.filter-row input{flex:1;min-width:180px;}
+  .hidden{display:none;}
+
+  /* aba 2 */
+  .upload-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+  .upload-block{display:flex;flex-direction:column;}
+  .blk-label{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+  .upload-single{border:2px dashed var(--border);border-radius:4px;padding:24px 16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);color:var(--muted);}
+  .upload-single:hover{border-color:var(--accent);color:var(--accent);}
+  .upload-single input{display:none;}
+  .u-icon{font-size:28px;display:block;margin-bottom:8px;}
+  .u-name{font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .upload-single.loaded{border-color:var(--success);}.upload-single.loaded .u-name{color:var(--success);}
+  .upload-multi{border:2px dashed var(--border);border-radius:4px;padding:24px 16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);color:var(--muted);}
+  .upload-multi:hover,.upload-multi.drag{border-color:var(--accent3);}
+  .upload-multi input{display:none;}
+  .files-list{margin-top:10px;display:flex;flex-direction:column;gap:5px;max-height:260px;overflow-y:auto;}
+  .file-item{display:flex;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:11px;animation:fadeUp .2s ease both;}
+  .fi-name{color:var(--accent3);flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;margin-right:8px;}
+  .fi-rows{color:var(--muted);font-size:10px;margin-right:8px;white-space:nowrap;}
+  .fi-ok{color:var(--success);font-size:10px;margin-right:8px;}
+  .fi-remove{background:none;border:none;color:var(--danger);font-size:13px;padding:0 4px;cursor:pointer;transform:none!important;line-height:1;}
+  .fi-remove:hover{color:#ff6b6b;}
+  .col-selects{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+  /* dica filtro EA */
+  .filtro-dica{background:var(--surface);border:1px solid rgba(167,139,250,.25);border-radius:4px;margin-bottom:16px;overflow:hidden;}
+  .filtro-dica-header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;cursor:pointer;font-size:12px;color:var(--text);}
+  .filtro-dica-header strong{color:var(--accent3);}
+  .filtro-arrow{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--accent3);letter-spacing:1px;white-space:nowrap;}
+  .filtro-dica-body{display:none;padding:14px 16px;border-top:1px solid rgba(167,139,250,.15);}
+  .filtro-dica-body.open{display:block;}
+  .filtro-intro{font-size:11px;color:var(--muted);margin-bottom:12px;}
+  .filtro-cols{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px;}
+  .filtro-col{flex:1;min-width:200px;}
+  .filtro-col-title{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border);}
+  .filtro-tag{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:3px;padding:4px 10px;font-size:11px;color:var(--text);margin:3px 0;width:100%;}
+  .filtro-tag span{color:var(--muted);font-size:12px;margin-left:auto;}
+  .filtro-obs{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--warn);background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.2);border-radius:3px;padding:8px 12px;}
+
+  .action-bar{display:flex;gap:10px;margin-bottom:20px;align-items:center;flex-wrap:wrap;}
+  .info-msg{background:rgba(167,139,250,.07);border:1px solid rgba(167,139,250,.2);border-radius:4px;padding:20px;color:var(--accent3);font-size:13px;text-align:center;}
+
+  /* diagnóstico */
+  .diag-box{background:var(--surface);border:1px solid var(--border);border-radius:4px;margin-bottom:16px;overflow:hidden;}
+  .diag-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;cursor:pointer;border-bottom:1px solid var(--border);}
+  .diag-title{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+  .diag-body{padding:12px 16px;display:none;}
+  .diag-body.open{display:block;}
+  .diag-section{margin-bottom:12px;}
+  .diag-section-title{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+  .diag-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow-y:auto;}
+  .chip{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:3px 8px;border-radius:3px;cursor:pointer;}
+  .chip-warn{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);color:var(--warn);}
+  .chip-ok{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:var(--success);}
+  .chip-miss{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:var(--danger);}
+  .chip-info{background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.2);color:var(--accent);}
+  .match-hint{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:6px 10px;border-radius:3px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.2);color:var(--accent3);margin-top:8px;}
+
+  /* tabela */
+  .table-toolbar{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;align-items:center;}
+  .table-toolbar input,.table-toolbar select{flex:1;min-width:130px;}
+  .tcount{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);white-space:nowrap;padding:0 4px;}
+  .result-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:4px;max-height:580px;overflow-y:auto;}
+  table{width:100%;border-collapse:collapse;font-size:12px;font-family:'IBM Plex Mono',monospace;}
+  thead tr{background:#1a1f2e;position:sticky;top:0;z-index:2;}
+  th{text-align:left;padding:10px 14px;color:var(--muted);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;}
+  th:hover{color:var(--accent);}th.sorted{color:var(--accent);}
+  td{padding:7px 14px;border-bottom:1px solid rgba(37,42,53,.5);color:var(--text);white-space:nowrap;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover td{background:rgba(255,255,255,.025);}
+  td.match-fuzzy{position:relative;}
+  td.match-fuzzy::after{content:'~';color:var(--warn);font-size:9px;margin-left:4px;vertical-align:super;}
+  .sb{font-size:10px;padding:2px 9px;border-radius:20px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;display:inline-block;}
+  .sb-pendente{background:rgba(245,158,11,.15);color:var(--warn);border:1px solid rgba(245,158,11,.3);}
+  .sb-concluido{background:rgba(34,197,94,.12);color:var(--success);border:1px solid rgba(34,197,94,.3);}
+  .sb-cancelado{background:rgba(100,116,139,.15);color:var(--muted);border:1px solid rgba(100,116,139,.3);}
+  .sb-emrota{background:rgba(0,229,255,.12);color:var(--accent);border:1px solid rgba(0,229,255,.3);}
+  .sb-iniciado{background:rgba(167,139,250,.15);color:var(--accent3);border:1px solid rgba(167,139,250,.3);}
+  .sb-suspenso{background:rgba(251,146,60,.15);color:#fb923c;border:1px solid rgba(251,146,60,.3);}
+  .sb-semequipe{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid rgba(239,68,68,.3);}
+  .sb-rejeitado{background:rgba(220,38,38,.2);color:#ff4444;border:1px solid rgba(220,38,38,.5);}
+  .sb-outro{background:rgba(255,107,53,.12);color:var(--accent2);border:1px solid rgba(255,107,53,.3);}
+  .of-copy{color:var(--accent);cursor:pointer;}.of-copy:hover{text-decoration:underline;}
+
+  .log-box{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:4px;padding:12px 16px;margin-bottom:14px;font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:1.8;color:var(--muted);}
+  .log-box .lok{color:var(--success);}.log-box .lwarn{color:var(--warn);}.log-box .lerr{color:var(--danger);}
+
+  .progress-bar{height:3px;background:var(--border);border-radius:3px;margin-bottom:16px;overflow:hidden;}
+  .progress-fill{height:100%;background:var(--accent);transition:width .3s;width:0%;}
+
+  .devby{position:fixed;bottom:10px;left:16px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted);opacity:.45;letter-spacing:.5px;z-index:50;display:flex;align-items:center;gap:6px;transition:opacity .2s;}
+  .devby:hover{opacity:.85;}
+  .devby span{color:var(--accent);}
+  .devby a{display:flex;align-items:center;color:inherit;text-decoration:none;}
+  .devby a svg{transition:fill .2s;}
+  .devby a:hover svg{fill:#e2e8f0;}
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--success);color:#000;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;padding:10px 18px;border-radius:3px;z-index:100;transform:translateY(60px);opacity:0;transition:all .25s;}
+  .toast.show{transform:translateY(0);opacity:1;}
+
+  .alert{padding:10px 14px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:11px;margin-bottom:12px;}
+  .alert-warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:var(--warn);}
+  .alert-info{background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.2);color:var(--accent);}
+
+  @media(max-width:700px){.upload-pair{grid-template-columns:1fr;}.col-selects{grid-template-columns:1fr;}.controls{grid-template-columns:1fr;}}
+
+  /* dashboard */
+  .dash-empty{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:40px;text-align:center;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  .dash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+  .dash-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+  .dash-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:20px;}
+  @media(max-width:900px){.dash-grid{grid-template-columns:repeat(2,1fr);}.dash-grid-2,.dash-grid-3{grid-template-columns:1fr;}}
+  .kpi{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:18px 20px;position:relative;overflow:hidden;}
+  .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kpi-color,var(--accent));}
+  .kpi-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+  .kpi-value{font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:700;color:var(--kpi-color,var(--accent));line-height:1;}
+  .kpi-sub{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);margin-top:6px;}
+  .kpi-bar{height:4px;background:var(--border);border-radius:2px;margin-top:10px;overflow:hidden;}
+  .kpi-bar-fill{height:100%;border-radius:2px;background:var(--kpi-color,var(--accent));transition:width .6s ease;}
+  .dash-card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:18px 20px;}
+  .dash-card-title{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+  .dash-card-title span{color:var(--accent);}
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .bar-label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text);width:140px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bar-track{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:4px;transition:width .5s ease;}
+  .bar-val{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);width:90px;text-align:right;flex-shrink:0;}
+  .donut-wrap{display:flex;align-items:center;gap:24px;flex-wrap:wrap;}
+  .donut-legend{display:flex;flex-direction:column;gap:8px;flex:1;}
+  .legend-item{display:flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:11px;}
+  .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .legend-name{color:var(--text);flex:1;}
+  .legend-pct{color:var(--muted);}
+  .legend-count{color:var(--muted);font-size:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">PDD</div>
+    <span class="logo-ver">v2.1</span>
+    <div><h1>Agrupador PDD <span>/ Notas de Serviço</span></h1></div>
+  </header>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('agrupador',this)">📋 Agrupador de OFs</button>
+    <button class="tab-btn" onclick="switchTab('equipes',this)">👥 PDDs por Equipe</button>
+    <button class="tab-btn" onclick="switchTab('dashboard',this);renderDashboard()">📊 Dashboard</button>
+  </div>
+
+  <!-- ABA 1 -->
+  <div id="tab-agrupador" class="tab-panel active">
+    <div class="upload-zone" id="dropZone1" onclick="document.getElementById('fileInput1').click()">
+      <input type="file" id="fileInput1" accept=".xlsx,.xls">
+      <span class="upload-icon">📂</span>
+      <p><strong>Clique ou arraste</strong> a planilha PDD (Excel)<br><small style="color:var(--muted)">.xlsx / .xls</small></p>
+    </div>
+    <div class="controls hidden" id="controls1">
+      <div><label>Coluna da OF / Nota</label><select id="colNota"></select></div>
+      <div><label>Coluna de Cidade</label><select id="colCidade"></select></div>
+      <div><button onclick="processar()">▶ PROCESSAR</button></div>
+    </div>
+    <div id="results1" class="hidden">
+      <div class="stats" id="statsBar1"></div>
+      <div class="filter-row"><input type="text" id="searchCity" placeholder="Buscar cidade..." oninput="filtrarCidades()"></div>
+      <div class="cities" id="citiesContainer"></div>
+      <div class="export-bar">
+        <button onclick="copiarTudo()">📋 COPIAR TUDO</button>
+        <button class="sec" onclick="exportarTxt()">⬇ EXPORTAR .TXT</button>
+        <button class="sec" onclick="resetar1()">↺ NOVA PLANILHA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA 2 -->
+  <div id="tab-equipes" class="tab-panel">
+    <div class="upload-pair">
+      <div class="upload-block">
+        <div class="blk-label">1. Planilha PDD (Excel)</div>
+        <div class="upload-single" id="upPdd" onclick="document.getElementById('filePdd').click()">
+          <input type="file" id="filePdd" accept=".xlsx,.xls">
+          <span class="u-icon">📊</span>
+          <span class="u-name" id="namePdd">Clique para carregar</span>
+        </div>
+        <div class="col-selects hidden" id="colSelects" style="grid-template-columns:1fr 1fr 1fr;">
+          <div><label>Coluna OF / Nota</label><select id="colNotaEq"></select></div>
+          <div><label>Coluna Cidade</label><select id="colCidEq"></select></div>
+          <div><label>Coluna Valor (Total PDD)</label><select id="colValorEq"><option value="-1">— Não usar —</option></select></div>
+        </div>
+      </div>
+      <div class="upload-block">
+        <div class="blk-label">2. Relatórios de Atividades <span style="color:var(--accent3)">(até 15 arquivos — CSV ou Excel)</span></div>
+        <div class="upload-multi" id="upMulti"
+             onclick="document.getElementById('fileAtivs').click()"
+             ondragover="event.preventDefault();this.classList.add('drag')"
+             ondragleave="this.classList.remove('drag')"
+             ondrop="handleDropAtivs(event)">
+          <input type="file" id="fileAtivs" accept=".csv,.xlsx,.xls" multiple>
+          <span class="u-icon">📋</span>
+          <div style="font-size:13px">
+            <strong style="color:var(--accent3)">Clique ou arraste</strong> os arquivos<br>
+            <small style="color:var(--muted)">Selecione vários de uma vez</small>
+          </div>
+        </div>
+        <div class="files-list" id="filesList"></div>
+      </div>
+    </div>
+
+    <!-- DICA DE FILTRO -->
+    <div class="filtro-dica">
+      <div class="filtro-dica-header" onclick="toggleDica()">
+        <span>💡 <strong>Como filtrar os relatórios de EA antes de exportar</strong></span>
+        <span class="filtro-arrow" id="filtroArrow">▼ VER</span>
+      </div>
+      <div class="filtro-dica-body" id="filtroDicaBody">
+        <p class="filtro-intro">No sistema, ao baixar os relatórios de atividades, aplique os seguintes filtros:</p>
+        <div class="filtro-cols">
+          <div class="filtro-col">
+            <div class="filtro-col-title">Tipo de Atividade</div>
+            <div class="filtro-tag">CCS - Recorte p/ Inadimplência <span>×</span></div>
+            <div class="filtro-tag">CCS - Corte p/ Inadimplência <span>×</span></div>
+            <div class="filtro-tag">CCS - Corte p/ Inadimplência Seletivo <span>×</span></div>
+            <div class="filtro-tag">CCS - Recorte p/ Inadimplência Seletivo <span>×</span></div>
+          </div>
+          <div class="filtro-col">
+            <div class="filtro-col-title">Status da Atividade</div>
+            <div class="filtro-tag">concluído <span>×</span></div>
+            <div class="filtro-tag">suspenso <span>×</span></div>
+          </div>
+        </div>
+        <div class="filtro-obs">⚠ Baixe um arquivo CSV por EA e carregue todos aqui simultaneamente para máxima cobertura.</div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="purple" onclick="cruzarDados()">🔍 CRUZAR DADOS</button>
+      <button class="sec" onclick="resetarEq()">↺ LIMPAR</button>
+    </div>
+
+    <div id="msgEq" class="info-msg">
+      Carregue a <strong>planilha PDD</strong> e ao menos <strong>1 relatório de atividades</strong>, depois clique em <strong>🔍 CRUZAR DADOS</strong>.
+    </div>
+
+    <div id="resultsEq" class="hidden">
+      <div class="stats" id="statsEq"></div>
+
+      <!-- DIAGNÓSTICO -->
+      <div class="diag-box" id="diagBox">
+        <div class="diag-header" onclick="toggleDiag()">
+          <span class="diag-title" style="color:var(--warn)">⚠ Diagnóstico de Cruzamento</span>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)" id="diagToggleLabel">▼ EXPANDIR</span>
+        </div>
+        <div class="diag-body" id="diagBody"></div>
+      </div>
+
+      <div id="logBox" class="log-box hidden"></div>
+
+      <div class="table-toolbar">
+        <input type="text" id="fNota"   placeholder="🔍 Nota..."   oninput="aplicarFiltros()">
+        <input type="text" id="fCidade" placeholder="🔍 Cidade..."  oninput="aplicarFiltros()">
+        <input type="text" id="fEquipe" placeholder="🔍 Equipe..."  oninput="aplicarFiltros()">
+        <select id="fStatus" onchange="aplicarFiltros()">
+          <option value="">Todos os status</option>
+          <option value="pendente">Pendente</option>
+          <option value="concluído">Concluído</option>
+          <option value="cancelado">Cancelado</option>
+          <option value="em rota">Em rota</option>
+          <option value="iniciado">Iniciado</option>
+          <option value="suspenso">Suspenso</option>
+          <option value="rejeitado">Rejeitado</option>
+          <option value="sem equipe">Sem equipe</option>
+        </select>
+        <span class="tcount" id="tcount"></span>
+      </div>
+      <div class="result-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortTable(0)">Número da Nota <span id="si0">↕</span></th>
+            <th onclick="sortTable(1)">Cidade <span id="si1">↕</span></th>
+            <th onclick="sortTable(2)">Equipe <span id="si2">↕</span></th>
+            <th onclick="sortTable(3)">Status <span id="si3">↕</span></th>
+            <th onclick="sortTable(4)">Match <span id="si4">↕</span></th>
+            <th onclick="sortTable(5)">Valor PDD <span id="si5">↕</span></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="export-bar">
+        <button onclick="exportarExcel()">⬇ EXPORTAR EXCEL</button>
+        <button class="sec" onclick="exportarSemEquipe()">⬇ EXPORTAR SEM EQUIPE</button>
+        <button class="sec" onclick="resetarEq()">↺ LIMPAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA 3 — DASHBOARD -->
+  <div id="tab-dashboard" class="tab-panel">
+    <div id="dash-empty" class="dash-empty">
+      📊 Processe os dados na aba <strong style="color:var(--accent3)">PDDs por Equipe</strong> para visualizar o dashboard.
+    </div>
+    <div id="dash-content" class="hidden">
+
+      <!-- KPIs principais -->
+      <div class="dash-grid" id="dash-kpis"></div>
+
+      <!-- Gráfico de status + ranking por equipe -->
+      <div class="dash-grid-2">
+        <div class="dash-card">
+          <div class="dash-card-title">🥧 Distribuição por Status</div>
+          <div class="donut-wrap">
+            <canvas id="donutChart" width="130" height="130" style="flex-shrink:0"></canvas>
+            <div class="donut-legend" id="donutLegend"></div>
+          </div>
+        </div>
+        <div class="dash-card">
+          <div class="dash-card-title">🏆 Top Equipes por <span id="rankMode">Valor</span>
+            <button class="sec" style="font-size:9px;padding:3px 8px;margin-left:auto" onclick="toggleRankMode()">alternar</button>
+          </div>
+          <div id="rankEquipes"></div>
+        </div>
+      </div>
+
+      <!-- Ranking por cidade -->
+      <div class="dash-grid-2">
+        <div class="dash-card">
+          <div class="dash-card-title">🏙️ Top Cidades por Valor</div>
+          <div id="rankCidades"></div>
+        </div>
+        <div class="dash-card">
+          <div class="dash-card-title">📈 Execução por Cidade</div>
+          <div id="execCidades"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="devby">
+  developed by <span>Carlos Danilo</span>
+  <a href="https://github.com/chichq" target="_blank" rel="noopener" title="GitHub @chichq">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="#64748b" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+    </svg>
+  </a>
+</div>
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+let dadosOrigP=[], agrupado={};
+let dadosPdd=[], headersPdd=[], dadosPddRaw=[];
+let arquivosAtiv=[];
+let todosResult=[], filtrados=[];
+let sortCol=-1, sortAsc=true;
+
+function toggleDica(){
+  const b=document.getElementById('filtroDicaBody');
+  const a=document.getElementById('filtroArrow');
+  const open=b.classList.toggle('open');
+  a.textContent=open?'▲ FECHAR':'▼ VER';
+}
+const MAX_ATIV=15;
+
+// Prioridade de status
+const STATUS_PRIO={
+  'concluído':10,'iniciado':8,'em rota':7,'pendente':6,
+  'suspenso':4,'cancelado':2,'rejeitado':1,'sem equipe':-1,'':-1
+};
+
+// ============================================================
+//  UTILS
+// ============================================================
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+function showToast(msg,color){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.background=color||'var(--success)';t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+// 
+//NORMALIZAÇÃO ROBUSTA DE OS
+// 
+
+function limparString(s){
+  return String(s||'')
+    .replace(/[\x00-\x1f\x7f\u200b\u200c\u200d\ufeff\u00a0]/g,'')
+    .trim();
+}
+
+function canonOF(s){
+  let v=limparString(s).toUpperCase();
+  v=v.replace(/[.,](?=\d{3}(?:[.,]|$))/g,'');
+  v=v.replace(/^0+(?=\d)/,'');
+  return v;
+}
+
+/**
+ * Gera múltiplas formas da OS para aumentar chance de match.
+ * IMPORTANTE: retorna Array (não Set) para garantir ordem consistente
+ * e permitir que TODAS as formas sejam usadas como chaves no índice.
+ */
+function keysOF(s){
+  const raw=limparString(s).toUpperCase();
+  if(!raw) return [];
+  const canon=canonOF(raw);
+  const digits=raw.replace(/\D/g,'');
+  const digitsNoLead=digits.replace(/^0+(?=\d)/,'');
+  // Retorna array único (sem duplicatas), mantendo inserção
+  return [...new Set([raw, canon, digits, digitsNoLead].filter(Boolean))];
+}
+
+// 
+//NORMALIZAÇÃO DE STATUS
+// 
+function normStatus(s){
+  let v=String(s||'').trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(v.includes('conclu'))  return 'concluído';
+  if(v.includes('penden'))  return 'pendente';
+  if(v.includes('em rota')||v==='rota') return 'em rota';
+  if(v.includes('inicia'))  return 'iniciado';
+  if(v.includes('suspen'))  return 'suspenso';
+  if(v.includes('cancel'))  return 'cancelado';
+  return v||'';
+}
+function priStatus(s){ return STATUS_PRIO[s]??1; }
+
+function statusBadge(s){
+  const map={
+    'pendente':'sb-pendente','concluído':'sb-concluido','cancelado':'sb-cancelado',
+    'em rota':'sb-emrota','iniciado':'sb-iniciado','suspenso':'sb-suspenso',
+    'sem equipe':'sb-semequipe','rejeitado':'sb-rejeitado'
+  };
+  return `<span class="sb ${map[s]||'sb-outro'}">${s||'—'}</span>`;
+}
+
+function matchBadge(tipo){
+  if(!tipo||tipo==='sem_equipe') return `<span class="sb" style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:var(--danger)">NÃO</span>`;
+  if(tipo==='exato') return `<span class="sb" style="background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:var(--success)">EXATO</span>`;
+  return `<span class="sb" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:var(--warn)">FUZZY</span>`;
+}
+
+// 
+//LEITOR DE ARQUIVO
+// 
+function lerXlsx(file,cb){
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellText:true,cellDates:false,raw:false});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const json=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+      const rows=json.slice(1).filter(row=>row.some(c=>limparString(c)));
+      cb(json[0]||[], rows);
+    }catch(err){showToast('Erro ao ler '+file.name,'var(--danger)');}
+  };
+  r.readAsArrayBuffer(file);
+}
+function lerCsv(file,cb){
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'string',cellText:true,raw:false});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const json=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+      const rows=json.slice(1).filter(row=>row.some(c=>limparString(c)));
+      cb(json[0]||[], rows);
+    }catch(err){showToast('Erro ao ler '+file.name,'var(--danger)');}
+  };
+  r.readAsText(file,'UTF-8');
+}
+function lerArquivo(file,cb){
+  file.name.toLowerCase().endsWith('.csv')?lerCsv(file,cb):lerXlsx(file,cb);
+}
+
+function populateSel(headers,ids,pats){
+  ids.forEach((id,i)=>{
+    const sel=document.getElementById(id);
+    if(!sel)return;
+    sel.innerHTML='';
+    headers.forEach((h,j)=>sel.add(new Option((h||'Col '+(j+1))+' ['+(j+1)+']',j)));
+    const idx=headers.findIndex(h=>pats[i].test(String(h)));
+    if(idx>=0)sel.value=idx;
+  });
+}
+
+function detectCols(headers){
+  const find=(...pats)=>{
+    for(const p of pats){
+      const i=headers.findIndex(h=>p.test(String(h).trim()));
+      if(i>=0)return i;
+    }
+    return -1;
+  };
+  return{
+    iOrdem:    find(/ordem\s*de\s*servi/i,/^ordem$/i,/^of$/i,/^os$/i,/numero.*(servi|of|nota)/i),
+    iNotaPai:  find(/^nota\s*pai$/i,/nota_pai/i,/notapai/i),
+    iRecurso:  find(/^recurso$/i,/equipe/i,/team/i,/responsav/i),
+    iStatus:   find(/status\s*da\s*atividade/i,/^status$/i,/situa/i,/estado/i),
+    iCidade:   find(/^cidade$/i,/city/i,/munic/i),
+    iMotivo:   find(/motivo.*rejei/i,/rejei/i,/motivo.*cancel/i),
+  };
+}
+
+// 
+// ABA 1 — AGRUPADOR DE OS
+// 
+const dz=document.getElementById('dropZone1');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])lerXlsx(e.dataTransfer.files[0],onPdd1);});
+document.getElementById('fileInput1').onchange=e=>{if(e.target.files[0])lerXlsx(e.target.files[0],onPdd1);};
+
+function onPdd1(headers,rows){
+  dadosOrigP=rows;
+  populateSel(headers,['colNota','colCidade'],[/nota|of\b|ordem/i,/cidade/i]);
+  document.getElementById('controls1').classList.remove('hidden');
+  document.getElementById('results1').classList.add('hidden');
+}
+function processar(){
+  const iN=+document.getElementById('colNota').value;
+  const iC=+document.getElementById('colCidade').value;
+  agrupado={};
+  dadosOrigP.forEach(row=>{
+    const nota=limparString(row[iN]);
+    const cidade=limparString(row[iC]||'SEM CIDADE').toUpperCase();
+    if(!nota)return;
+    if(!agrupado[cidade])agrupado[cidade]=[];
+    agrupado[cidade].push(nota);
+  });
+  renderAgrupador(agrupado);
+}
+function renderAgrupador(d){
+  const c=document.getElementById('citiesContainer');c.innerHTML='';
+  const cidades=Object.keys(d).sort();
+  const tot=Object.values(d).reduce((s,a)=>s+a.length,0);
+  const grp=Object.values(d).reduce((s,a)=>s+Math.ceil(a.length/20),0);
+  document.getElementById('statsBar1').innerHTML=`
+    <div class="stat c-blue"><span>${tot}</span><em>OFs</em></div>
+    <div class="stat c-purple"><span>${cidades.length}</span><em>Cidades</em></div>
+    <div class="stat c-warn"><span>${grp}</span><em>Grupos de até 20</em></div>`;
+  cidades.forEach((cidade,ci)=>{
+    const ofs=d[cidade],grupos=[];
+    for(let i=0;i<ofs.length;i+=20)grupos.push(ofs.slice(i,i+20));
+    const card=document.createElement('div');
+    card.className='city-card';card.dataset.cidade=cidade;card.style.animationDelay=`${ci*.03}s`;
+    card.innerHTML=`
+      <div class="city-header" onclick="toggleCity(this)">
+        <div class="city-name">${cidade}<span class="badge">${ofs.length} OFs · ${grupos.length} grupo${grupos.length>1?'s':''}</span></div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <button class="copy-all-city" onclick="event.stopPropagation();copiarCidade('${cidade.replace(/'/g,"\\'")}')">📋 TODOS</button>
+          <span class="arrow open">▼</span>
+        </div>
+      </div>
+      <div class="groups">${grupos.map((g,gi)=>`
+        <div class="group">
+          <div class="group-header"><span class="group-label">Grupo ${gi+1}</span><span class="group-count">${g.length} OFs</span></div>
+          <div class="of-string" id="of_${ci}_${gi}">${g.join(',')}</div>
+          <button class="copy-btn" onclick="copiarGrupo('of_${ci}_${gi}',this)">📋 COPIAR</button>
+        </div>`).join('')}
+      </div>`;
+    c.appendChild(card);
+  });
+  document.getElementById('results1').classList.remove('hidden');
+}
+function toggleCity(h){const g=h.nextElementSibling,o=g.style.display!=='none';g.style.display=o?'none':'';h.querySelector('.arrow').classList.toggle('open',!o);}
+function copiarGrupo(id,btn){navigator.clipboard.writeText(document.getElementById(id).textContent).then(()=>{btn.textContent='✓ COPIADO';btn.classList.add('copied');setTimeout(()=>{btn.textContent='📋 COPIAR';btn.classList.remove('copied');},2000);});}
+function copiarCidade(c){const o=agrupado[c];if(!o)return;navigator.clipboard.writeText(o.join(',')).then(()=>showToast(c+': '+o.length+' OFs!'));}
+function copiarTudo(){
+  const L=[];
+  Object.keys(agrupado).sort().forEach(c=>{
+    const o=agrupado[c];
+    for(let i=0;i<o.length;i+=20)L.push('['+c+'] Grupo '+(Math.floor(i/20)+1)+': '+o.slice(i,i+20).join(','));
+  });
+  navigator.clipboard.writeText(L.join('\n')).then(()=>showToast('Copiado! '+L.length+' grupos'));
+}
+function exportarTxt(){
+  const L=[];
+  Object.keys(agrupado).sort().forEach(c=>{
+    L.push('=== '+c+' ===');const o=agrupado[c];
+    for(let i=0;i<o.length;i+=20){const g=o.slice(i,i+20);L.push('Grupo '+(Math.floor(i/20)+1)+' ('+g.length+' OFs):');L.push(g.join(','));L.push('');}
+  });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([L.join('\n')],{type:'text/plain;charset=utf-8'}));
+  a.download='grupos_of_pdd.txt';a.click();
+}
+function filtrarCidades(){
+  const q=document.getElementById('searchCity').value.toUpperCase();
+  document.querySelectorAll('.city-card').forEach(c=>c.style.display=c.dataset.cidade.includes(q)?'':'none');
+}
+function resetar1(){
+  document.getElementById('results1').classList.add('hidden');
+  document.getElementById('controls1').classList.add('hidden');
+  document.getElementById('fileInput1').value='';
+  dadosOrigP=[];agrupado={};
+}
+
+// 
+//ABA 2 — EQUIPES
+// 
+document.getElementById('filePdd').onchange=e=>{if(e.target.files[0])handlePddEq(e);};
+function handlePddEq(e){
+  const file=e.target.files[0];if(!file)return;
+  lerXlsx(file,(headers,rows)=>{
+    headersPdd=headers;dadosPdd=rows;
+    // Ler também com raw:true para pegar valores numéricos puros (ex: moeda)
+    const r2=new FileReader();
+    r2.onload=ev=>{
+      try{
+        const wb2=XLSX.read(new Uint8Array(ev.target.result),{type:'array',raw:true});
+        const ws2=wb2.Sheets[wb2.SheetNames[0]];
+        const json2=XLSX.utils.sheet_to_json(ws2,{header:1,defval:'',raw:true});
+        dadosPddRaw=json2.slice(1).filter(row=>row.some(c=>limparString(String(c))));
+      }catch(e){dadosPddRaw=[];}
+    };
+    r2.readAsArrayBuffer(file);
+    document.getElementById('namePdd').textContent='✓ '+file.name+' ('+rows.length+' linhas)';
+    document.getElementById('upPdd').classList.add('loaded');
+    document.getElementById('colSelects').classList.remove('hidden');
+    populateSel(headers,['colNotaEq','colCidEq'],[/nota|of\b|ordem/i,/cidade/i]);
+    const selVal=document.getElementById('colValorEq');
+    selVal.innerHTML='<option value="-1">— Não usar —</option>';
+    headers.forEach((h,j)=>selVal.add(new Option((h||'Col '+(j+1))+' ['+(j+1)+']',j)));
+    const iVal=headers.findIndex(h=>/total\s*pdd|valor/i.test(String(h)));
+    if(iVal>=0)selVal.value=iVal;
+  });
+}
+
+function renderFilesList(){
+  const list=document.getElementById('filesList');list.innerHTML='';
+  arquivosAtiv.forEach((arq,i)=>{
+    const item=document.createElement('div');item.className='file-item';
+    const colInfo=arq.cols
+      ? `<span class="fi-ok">Ord:${arq.cols.iOrdem+1} ${arq.cols.iNotaPai>=0?'NP:'+( arq.cols.iNotaPai+1):'⚠NP'} Eq:${arq.cols.iRecurso>=0?arq.cols.iRecurso+1:'?'} St:${arq.cols.iStatus>=0?arq.cols.iStatus+1:'?'}</span>`
+      : `<span style="color:var(--danger);font-size:10px">⚠ sem coluna OF</span>`;
+    item.innerHTML=`
+      <span style="color:var(--accent3);margin-right:5px">📋</span>
+      <span class="fi-name">${arq.nome}</span>
+      <span class="fi-rows">${arq.rows.length} linhas</span>
+      ${colInfo}
+      <button class="fi-remove" onclick="removerAtiv(${i})">✕</button>`;
+    list.appendChild(item);
+  });
+  const cheio=arquivosAtiv.length>=MAX_ATIV;
+  const um=document.getElementById('upMulti');
+  um.style.opacity=cheio?.4:1;um.style.pointerEvents=cheio?'none':'auto';
+}
+
+function adicionarArquivos(files){
+  const novos=[...files].filter(f=>!arquivosAtiv.find(a=>a.nome===f.name));
+  const slots=MAX_ATIV-arquivosAtiv.length;
+  if(!slots){showToast('Limite de '+MAX_ATIV+' relatórios!','var(--warn)');return;}
+  const toAdd=novos.slice(0,slots);
+  let n=0;
+  toAdd.forEach(file=>{
+    lerArquivo(file,(headers,rows)=>{
+      const cols=detectCols(headers);
+      arquivosAtiv.push({headers,rows,nome:file.name,cols:cols.iOrdem>=0?cols:null});
+      if(++n===toAdd.length)renderFilesList();
+    });
+  });
+}
+document.getElementById('fileAtivs').onchange=e=>{adicionarArquivos(e.target.files);e.target.value='';};
+function handleDropAtivs(e){e.preventDefault();document.getElementById('upMulti').classList.remove('drag');adicionarArquivos(e.dataTransfer.files);}
+function removerAtiv(i){arquivosAtiv.splice(i,1);renderFilesList();}
+
+// 
+//CRUZAMENTO PRINCIPAL 
+//
+
+function cruzarDados(){
+  if(!dadosPdd.length){showToast('Carregue a planilha PDD!','var(--warn)');return;}
+  if(!arquivosAtiv.length){showToast('Carregue ao menos 1 relatório!','var(--warn)');return;}
+
+  const iN=+document.getElementById('colNotaEq').value;
+  const iC=+document.getElementById('colCidEq').value;
+  const iV=+document.getElementById('colValorEq').value;
+
+  // ── 1. Lê PDD e monta set de TODAS as chaves das OFs do PDD ──
+  const pddOrdem=[];       // [{notaOrig, cidadePdd}]
+  const pddNotasSet=new Set();   // chaves originais
+  const allPddKeys=new Set();    // TODAS as formas normalizadas das OFs do PDD
+
+  dadosPdd.forEach((row,ri)=>{
+    const notaOrig=limparString(row[iN]);
+    if(!notaOrig)return;
+    if(!pddNotasSet.has(notaOrig)){
+      pddNotasSet.add(notaOrig);
+      // Pega valor da versão raw (número puro) se disponível
+      const rawRow=dadosPddRaw[ri];
+      const valorBruto=iV>=0?(rawRow?rawRow[iV]:row[iV]):'—';
+      const valorPdd=iV>=0&&valorBruto!==undefined&&valorBruto!==''?valorBruto:'—';
+      pddOrdem.push({notaOrig,cidadePdd:limparString(row[iC]||'').toUpperCase(),valorPdd});
+      keysOF(notaOrig).forEach(k=>allPddKeys.add(k));
+    }
+  });
+
+  // ── 2. Constrói mapaAtiv — INDEXADO POR TODAS AS CHAVES ──────
+  // FIX: antes usava apenas [0] da lista de chaves. Agora indexa todas.
+  // Isso garante que "001234" do relatório bata com "1234" do PDD e vice-versa.
+  const mapaAtiv=new Map();   // qualquer forma da nota → {recurso, status, ...}
+  const logLines=[];
+  const diagData={
+    arquivos:[],
+    semColunaOrdem:[],
+    semColunaStatus:[],
+    semColunaRecurso:[],
+  };
+
+  arquivosAtiv.forEach(({headers,rows,nome,cols})=>{
+    if(!cols){
+      logLines.push(`<span class="lerr">✕ ${nome}: coluna de Ordem de Serviço NÃO encontrada. Cabeçalhos: [${headers.slice(0,8).join(' | ')}]</span>`);
+      diagData.semColunaOrdem.push(nome);
+      return;
+    }
+    const{iOrdem,iNotaPai,iRecurso,iStatus,iCidade,iMotivo}=cols;
+    if(iStatus<0)diagData.semColunaStatus.push(nome);
+    if(iRecurso<0)diagData.semColunaRecurso.push(nome);
+
+    let lidas=0,encontradas=0,naoNoPdd=0,atualizadas=0;
+
+    rows.forEach(row=>{
+      const notaAtivOrig=limparString(row[iOrdem]);
+      const notaPaiOrig=iNotaPai>=0?limparString(row[iNotaPai]):'';
+      if(!notaAtivOrig&&!notaPaiOrig)return;
+      lidas++;
+
+      // Gera chaves de AMBOS os campos (OS + Nota Pai)
+      const keysAtiv=new Set([
+        ...keysOF(notaAtivOrig),
+        ...keysOF(notaPaiOrig)
+      ]);
+
+      // Verifica se alguma forma existe no PDD
+      const noticiaEncontradaPdd=[...keysAtiv].some(k=>allPddKeys.has(k));
+      if(!noticiaEncontradaPdd){naoNoPdd++;return;}
+      encontradas++;
+
+      const recurso=iRecurso>=0?limparString(row[iRecurso]):'';
+      const motivo=iMotivo>=0?limparString(row[iMotivo]):'';
+      const statusBase=normStatus(iStatus>=0?row[iStatus]:'');
+      const motivoPago=/conta\s*paga|pago|pagamento\s*efetuado|quitad/i.test(motivo);
+      const status=motivo?(motivoPago?'concluído':'rejeitado'):statusBase;
+      const cidadeAtiv=iCidade>=0?limparString(row[iCidade]).toUpperCase():'';
+      const notaRef=notaAtivOrig||notaPaiOrig;
+      const novaInfo={recurso,status,cidadeAtiv,notaAtivOrig:notaRef,motivo};
+
+      // Verifica se já existe no mapa
+      let infoAtual=null;
+      for(const k of keysAtiv){
+        if(mapaAtiv.has(k)){infoAtual=mapaAtiv.get(k);break;}
+      }
+
+      if(!infoAtual){
+        // Indexa sob TODAS as chaves de OS + Nota Pai
+        keysAtiv.forEach(k=>mapaAtiv.set(k,novaInfo));
+      } else {
+        const novaMelhor=priStatus(status)>priStatus(infoAtual.status);
+        const ganhaEquipe=!infoAtual.recurso&&recurso;
+        if(novaMelhor||(ganhaEquipe&&priStatus(status)>=priStatus(infoAtual.status))){
+          keysAtiv.forEach(k=>mapaAtiv.set(k,novaInfo));
+          atualizadas++;
+        }
+      }
+    });
+
+    const info={nome,lidas,encontradas,naoNoPdd,atualizadas,
+      colOrdem:iOrdem+1,colNotaPai:iNotaPai>=0?iNotaPai+1:'❌',colRecurso:iRecurso>=0?iRecurso+1:'❌',colStatus:iStatus>=0?iStatus+1:'❌'};
+    diagData.arquivos.push(info);
+    logLines.push(
+      `<span class="lok">✓ ${nome}</span> · ${lidas} linhas · <strong>${encontradas}</strong> do PDD · `+
+      `${naoNoPdd} fora do PDD · Cols OS[${iOrdem+1}] NP[${iNotaPai>=0?iNotaPai+1:'—'}] Rec[${iRecurso>=0?iRecurso+1:'—'}] St[${iStatus>=0?iStatus+1:'—'}]`
+    );
+  });
+
+  // ── 3. Monta resultado cruzando PDD × mapaAtiv ───────────────
+  // Para cada OF do PDD, tenta TODAS as suas formas contra mapaAtiv
+  todosResult=[];
+  const naoEncontradas=[];
+  const fuzzyMatches=[];
+
+  pddOrdem.forEach(({notaOrig,cidadePdd,valorPdd})=>{
+    const keysPdd=keysOF(notaOrig);
+    const rawKey=limparString(notaOrig).toUpperCase();
+    let info=null;
+    let matchTipo='sem_equipe';
+
+    // Tenta match exato primeiro (raw do PDD == raw indexado)
+    if(mapaAtiv.has(rawKey)){
+      info=mapaAtiv.get(rawKey);
+      matchTipo='exato';
+    } else {
+      // Tenta qualquer chave normalizada
+      for(const k of keysPdd){
+        if(mapaAtiv.has(k)){
+          info=mapaAtiv.get(k);
+          matchTipo='normalizado';
+          fuzzyMatches.push({pdd:notaOrig,ativ:info.notaAtivOrig,chave:k});
+          break;
+        }
+      }
+    }
+
+    if(!info) naoEncontradas.push(notaOrig);
+
+    todosResult.push({
+      nota:notaOrig,
+      cidade:cidadePdd||(info?.cidadeAtiv||''),
+      equipe:info?.recurso||'—',
+      status:info?.status||'sem equipe',
+      matchTipo,
+      valor:valorPdd,
+      motivo:info?.motivo||''
+    });
+  });
+
+  // ── 4. Diagnóstico ────────────────────────────────────────────
+  renderDiagnostico(diagData,naoEncontradas,fuzzyMatches);
+
+  // ── 5. Log ───────────────────────────────────────────────────
+  const logEl=document.getElementById('logBox');
+  logEl.innerHTML=logLines.join('<br>');
+  logEl.classList.remove('hidden');
+
+  // ── 6. Stats ──────────────────────────────────────────────────
+  const cnt=s=>todosResult.filter(r=>r.status===s).length;
+  const pend=cnt('pendente'),conc=cnt('concluído'),canc=cnt('cancelado');
+  const rota=cnt('em rota'),inic=cnt('iniciado'),susp=cnt('suspenso'),semEq=cnt('sem equipe');
+  const equipes=new Set(todosResult.filter(r=>r.equipe!=='—').map(r=>r.equipe)).size;
+  const fuzzyCount=todosResult.filter(r=>r.matchTipo==='normalizado').length;
+
+  document.getElementById('statsEq').innerHTML=`
+    <div class="stat c-blue"><span>${todosResult.length}</span><em>PDDs</em></div>
+    <div class="stat c-purple"><span>${equipes}</span><em>Equipes</em></div>
+    <div class="stat c-green"><span>${conc}</span><em>Concluídos</em></div>
+    <div class="stat c-warn"><span>${pend}</span><em>Pendentes</em></div>
+    <div class="stat c-gray"><span>${canc}</span><em>Cancelados</em></div>
+    ${rota?`<div class="stat c-cyan"><span>${rota}</span><em>Em rota</em></div>`:''}
+    ${inic?`<div class="stat c-purple"><span>${inic}</span><em>Iniciados</em></div>`:''}
+    ${susp?`<div class="stat c-orange"><span>${susp}</span><em>Suspensos</em></div>`:''}
+    <div class="stat c-red"><span>${semEq}</span><em>Sem equipe</em></div>
+    ${fuzzyCount?`<div class="stat c-warn"><span>${fuzzyCount}</span><em>Match normalizado</em></div>`:''}`;
+
+  filtrados=todosResult.filter(r=>r.status!=='em rota');
+  renderTabela(filtrados);
+  document.getElementById('resultsEq').classList.remove('hidden');
+  document.getElementById('msgEq').classList.add('hidden');
+}
+
+// ============================================================
+//  DIAGNÓSTICO
+// ============================================================
+function renderDiagnostico(diagData,naoEncontradas,fuzzyMatches){
+  const body=document.getElementById('diagBody');
+  const diagBox=document.getElementById('diagBox');
+  let html='';
+
+  html+=`<div class="diag-section"><div class="diag-section-title">📁 Arquivos processados</div><div class="diag-chips">`;
+  diagData.arquivos.forEach(a=>{
+    const pct=a.lidas>0?Math.round(a.encontradas/a.lidas*100):0;
+    html+=`<span class="chip chip-ok" title="${a.nome}: ${a.encontradas}/${a.lidas} (${pct}%) do PDD">${a.nome} · ${pct}% match</span>`;
+  });
+  diagData.semColunaOrdem.forEach(n=>{html+=`<span class="chip chip-miss" title="Sem coluna OF">${n} ⚠</span>`;});
+  html+=`</div></div>`;
+
+  if(naoEncontradas.length){
+    html+=`<div class="diag-section"><div class="diag-section-title">❌ ${naoEncontradas.length} OFs do PDD NÃO encontradas em nenhum relatório</div>`;
+    html+=`<div class="diag-chips">`;
+    naoEncontradas.slice(0,60).forEach(of=>{
+      html+=`<span class="chip chip-miss" title="Clique para copiar" onclick="navigator.clipboard.writeText('${of.replace(/'/g,"\\'")}').then(()=>showToast('Copiado: ${of.replace(/'/g,"\\'")}'))">${of}</span>`;
+    });
+    if(naoEncontradas.length>60)html+=`<span class="chip chip-info">+${naoEncontradas.length-60} mais...</span>`;
+    html+=`</div>`;
+    html+=`<div class="match-hint">💡 <strong>Possíveis causas:</strong> OF com zeros à esquerda (ex: "001234" vs "1234"), espaços extras, separador de milhar diferente, ou a OF simplesmente não está em nenhum relatório carregado.</div>`;
+    html+=`</div>`;
+  } else {
+    html+=`<div class="diag-section"><div class="diag-section-title" style="color:var(--success)">✓ Todas as OFs foram encontradas!</div></div>`;
+  }
+
+  if(fuzzyMatches.length){
+    html+=`<div class="diag-section"><div class="diag-section-title">⚠ ${fuzzyMatches.length} OFs com match normalizado (formato diferente entre planilhas)</div>`;
+    html+=`<div class="diag-chips">`;
+    fuzzyMatches.slice(0,40).forEach(m=>{
+      html+=`<span class="chip chip-warn" title="PDD: '${m.pdd}' → Relatório: '${m.ativ}' via chave '${m.chave}'">PDD: ${m.pdd} ≈ Rel: ${m.ativ}</span>`;
+    });
+    if(fuzzyMatches.length>40)html+=`<span class="chip chip-info">+${fuzzyMatches.length-40} mais...</span>`;
+    html+=`</div>`;
+    html+=`<div class="match-hint">⚠ Esses matches foram feitos por normalização (remoção de zeros à esquerda, separadores). Verifique se estão corretos.</div>`;
+    html+=`</div>`;
+  }
+
+  if(diagData.semColunaStatus.length||diagData.semColunaRecurso.length){
+    html+=`<div class="diag-section"><div class="diag-section-title">⚠ Colunas não detectadas automaticamente</div>`;
+    if(diagData.semColunaStatus.length)html+=`<div style="color:var(--warn);font-family:'IBM Plex Mono',monospace;font-size:10px;margin-bottom:4px">Status não encontrado em: ${diagData.semColunaStatus.join(', ')}</div>`;
+    if(diagData.semColunaRecurso.length)html+=`<div style="color:var(--warn);font-family:'IBM Plex Mono',monospace;font-size:10px">Equipe/Recurso não encontrado em: ${diagData.semColunaRecurso.join(', ')}</div>`;
+    html+=`</div>`;
+  }
+
+  body.innerHTML=html;
+  diagBox.style.display=(naoEncontradas.length||fuzzyMatches.length||diagData.semColunaOrdem.length||diagData.semColunaStatus.length||diagData.semColunaRecurso.length)?'block':'none';
+}
+
+function toggleDiag(){
+  const b=document.getElementById('diagBody');
+  const l=document.getElementById('diagToggleLabel');
+  const open=b.classList.toggle('open');
+  l.textContent=open?'▲ FECHAR':'▼ EXPANDIR';
+}
+
+// ============================================================
+//  TABELA
+// ============================================================
+function renderTabela(dados){
+  const frag=document.createDocumentFragment();
+  dados.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><span class="of-copy" onclick="copiarOf('${r.nota.replace(/'/g,"\\'")}')"> ${r.nota}</span></td>
+      <td>${r.cidade||'—'}</td>
+      <td>${r.equipe}</td>
+      <td>${r.motivo?`<span title="Motivo: ${r.motivo.replace(/"/g,'&quot;')}">${statusBadge(r.status)}</span>`:statusBadge(r.status)}</td>
+      <td>${matchBadge(r.matchTipo)}</td>
+      <td style="color:${r.status==='rejeitado'?'var(--danger)':r.status==='sem equipe'?'var(--muted)':'var(--success)'};font-weight:600">${r.valor||'—'}</td>`;
+    frag.appendChild(tr);
+  });
+  const tbody=document.getElementById('tbody');
+  tbody.innerHTML='';
+  tbody.appendChild(frag);
+  document.getElementById('tcount').textContent=dados.length+' de '+todosResult.length+' registros';
+}
+
+function aplicarFiltros(){
+  const fN=document.getElementById('fNota').value.trim().toUpperCase();
+  const fC=document.getElementById('fCidade').value.trim().toUpperCase();
+  const fE=document.getElementById('fEquipe').value.trim().toUpperCase();
+  const fS=document.getElementById('fStatus').value;
+
+  filtrados=todosResult.filter(r=>{
+    if(r.status==='em rota')return false;
+    if(fN&&!r.nota.toUpperCase().includes(fN))return false;
+    if(fC&&!r.cidade.toUpperCase().includes(fC))return false;
+    if(fE&&!r.equipe.toUpperCase().includes(fE))return false;
+    if(fS&&r.status!==fS)return false;
+    return true;
+  });
+  if(sortCol>=0)sortAndRender(filtrados);
+  else renderTabela(filtrados);
+}
+
+function sortTable(col){
+  sortCol===col?(sortAsc=!sortAsc):(sortCol=col,sortAsc=true);
+  ['si0','si1','si2','si3','si4','si5'].forEach((id,i)=>document.getElementById(id).textContent=i===col?(sortAsc?'↑':'↓'):'↕');
+  document.querySelectorAll('thead th').forEach((th,i)=>th.classList.toggle('sorted',i===col));
+  sortAndRender(filtrados);
+}
+function sortAndRender(dados){
+  const keys=['nota','cidade','equipe','status','matchTipo','valor'];
+  const k=keys[sortCol];
+  renderTabela([...dados].sort((a,b)=>sortAsc?String(a[k]).localeCompare(String(b[k]),'pt-BR'):String(b[k]).localeCompare(String(a[k]),'pt-BR')));
+}
+function copiarOf(of){navigator.clipboard.writeText(of).then(()=>showToast('Copiado: '+of));}
+
+function exportarExcel(){
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['Número da Nota','Cidade','Equipe','Status','Match','Valor PDD'],
+    ...todosResult.map(r=>[r.nota,r.cidade,r.equipe,r.status,r.matchTipo,r.valor||''])
+  ]);
+  ws['!cols']=[{wch:18},{wch:24},{wch:36},{wch:16},{wch:12},{wch:16}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'PDDs por Equipe');
+  XLSX.writeFile(wb,'pdds_por_equipe.xlsx');
+}
+
+function exportarSemEquipe(){
+  const semEq=todosResult.filter(r=>r.status==='sem equipe');
+  if(!semEq.length){showToast('Nenhuma OF sem equipe!');return;}
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['Número da Nota','Cidade','Chaves tentadas'],
+    ...semEq.map(r=>[r.nota,r.cidade,keysOF(r.nota).join(' | ')])
+  ]);
+  ws['!cols']=[{wch:18},{wch:24},{wch:40}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Sem Equipe');
+  XLSX.writeFile(wb,'sem_equipe_diagnostico.xlsx');
+}
+
+function resetarEq(){
+  dadosPdd=[];headersPdd=[];dadosPddRaw=[];arquivosAtiv=[];todosResult=[];filtrados=[];
+  sortCol=-1;sortAsc=true;
+  document.getElementById('resultsEq').classList.add('hidden');
+  document.getElementById('msgEq').classList.remove('hidden');
+  document.getElementById('colSelects').classList.add('hidden');
+  document.getElementById('upPdd').classList.remove('loaded');
+  document.getElementById('namePdd').textContent='Clique para carregar';
+  document.getElementById('filePdd').value='';
+  document.getElementById('fileAtivs').value='';
+  document.getElementById('filesList').innerHTML='';
+  document.getElementById('logBox').classList.add('hidden');
+  ['fNota','fCidade','fEquipe'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fStatus').value='';
+  document.getElementById('upMulti').style.cssText='';
+  document.getElementById('diagBox').style.display='none';
+}
+
+// ============================================================
+//  DASHBOARD
+// ============================================================
+let rankByValor = true;
+
+function parsValor(v){
+  if(v===undefined||v===null||v===''||v==='—') return 0;
+  if(typeof v === 'number') return v;
+  const s = String(v).trim();
+  if(!isNaN(s) && s!=='') return parseFloat(s);
+  // string BRL: "R$ 1.183,39"
+  return parseFloat(s.replace(/R\$\s*/,'').replace(/\./g,'').replace(',','.')) || 0;
+}
+
+function fmtVal(v){
+  return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+}
+
+function fmtPct(v){
+  return v.toFixed(1)+'%';
+}
+
+function toggleRankMode(){
+  rankByValor=!rankByValor;
+  document.getElementById('rankMode').textContent=rankByValor?'Valor':'Qtd';
+  renderRankEquipes();
+}
+
+function renderDashboard(){
+  if(!todosResult.length){
+    document.getElementById('dash-empty').classList.remove('hidden');
+    document.getElementById('dash-content').classList.add('hidden');
+    return;
+  }
+  document.getElementById('dash-empty').classList.add('hidden');
+  document.getElementById('dash-content').classList.remove('hidden');
+
+  // base sem "em rota"
+  const dados = todosResult.filter(r=>r.status!=='em rota');
+  const total = dados.length;
+  const conc  = dados.filter(r=>r.status==='concluído');
+  const pend  = dados.filter(r=>r.status==='pendente');
+  const susp  = dados.filter(r=>r.status==='suspenso');
+  const semEq = dados.filter(r=>r.status==='sem equipe');
+  const inic  = dados.filter(r=>r.status==='iniciado');
+  const canc  = dados.filter(r=>r.status==='cancelado');
+  const reje  = dados.filter(r=>r.status==='rejeitado');
+
+  const soma  = arr => arr.reduce((s,r)=>s+parsValor(r.valor),0);
+  const totalVal = soma(dados);
+  const concVal  = soma(conc);
+  const pendVal  = soma(pend);
+  const semEqVal = soma(semEq);
+  const rejeVal  = soma(reje);
+
+  const pctConc = total ? (conc.length/total*100) : 0;
+  const pctPend = total ? (pend.length/total*100) : 0;
+  const pctSemEq= total ? (semEq.length/total*100) : 0;
+  const pctReje = total ? (reje.length/total*100) : 0;
+
+  // KPIs
+  document.getElementById('dash-kpis').innerHTML=`
+    <div class="kpi" style="--kpi-color:var(--success)">
+      <div class="kpi-label">Executadas</div>
+      <div class="kpi-value">${fmtPct(pctConc)}</div>
+      <div class="kpi-sub">${conc.length} de ${total} notas</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${pctConc}%"></div></div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--warn)">
+      <div class="kpi-label">Pendentes</div>
+      <div class="kpi-value">${fmtPct(pctPend)}</div>
+      <div class="kpi-sub">${pend.length} de ${total} notas</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${pctPend}%"></div></div>
+    </div>
+    <div class="kpi" style="--kpi-color:#22d3ee">
+      <div class="kpi-label">Valor Total PDD</div>
+      <div class="kpi-value" style="font-size:18px">${fmtVal(totalVal)}</div>
+      <div class="kpi-sub">${total} notas</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--success)">
+      <div class="kpi-label">Valor Executado</div>
+      <div class="kpi-value" style="font-size:18px">${fmtVal(concVal)}</div>
+      <div class="kpi-sub">${totalVal>0?fmtPct(concVal/totalVal*100):' — '} do total</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${totalVal>0?concVal/totalVal*100:0}%"></div></div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--warn)">
+      <div class="kpi-label">Valor Pendente</div>
+      <div class="kpi-value" style="font-size:18px">${fmtVal(pendVal)}</div>
+      <div class="kpi-sub">${totalVal>0?fmtPct(pendVal/totalVal*100):' — '} do total</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${totalVal>0?pendVal/totalVal*100:0}%"></div></div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--danger)">
+      <div class="kpi-label">Sem Equipe</div>
+      <div class="kpi-value">${fmtPct(pctSemEq)}</div>
+      <div class="kpi-sub">${semEq.length} notas · ${fmtVal(semEqVal)}</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${pctSemEq}%"></div></div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--accent3)">
+      <div class="kpi-label">Suspensos</div>
+      <div class="kpi-value">${susp.length}</div>
+      <div class="kpi-sub">${fmtVal(soma(susp))}</div>
+    </div>
+    <div class="kpi" style="--kpi-color:var(--muted)">
+      <div class="kpi-label">Cancelados</div>
+      <div class="kpi-value">${canc.length}</div>
+      <div class="kpi-sub">${fmtVal(soma(canc))}</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#ff4444">
+      <div class="kpi-label">⚠ Valor Perdido (Rejeitados)</div>
+      <div class="kpi-value" style="font-size:18px">${fmtVal(rejeVal)}</div>
+      <div class="kpi-sub">${reje.length} notas · ${fmtPct(pctReje)} do total</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${pctReje}%"></div></div>
+    </div>`;
+
+  // Donut
+  renderDonut([
+    {label:'Concluído', count:conc.length,  color:'#22c55e'},
+    {label:'Pendente',  count:pend.length,  color:'#f59e0b'},
+    {label:'Suspenso',  count:susp.length,  color:'#fb923c'},
+    {label:'Rejeitado', count:reje.length,  color:'#ff4444'},
+    {label:'Sem equipe',count:semEq.length, color:'#ef4444'},
+    {label:'Iniciado',  count:inic.length,  color:'#a78bfa'},
+    {label:'Cancelado', count:canc.length,  color:'#64748b'},
+  ], total);
+
+  // Rankings
+  renderRankEquipes();
+  renderRankCidades(dados, totalVal);
+  renderExecCidades(dados);
+}
+
+function renderDonut(fatias, total){
+  const canvas = document.getElementById('donutChart');
+  const ctx = canvas.getContext('2d');
+  const cx=65, cy=65, r=52, ri=34;
+  ctx.clearRect(0,0,130,130);
+  let angle = -Math.PI/2;
+  const vis = fatias.filter(f=>f.count>0);
+  vis.forEach(f=>{
+    const sweep = (f.count/total)*Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,angle,angle+sweep);
+    ctx.closePath();
+    ctx.fillStyle=f.color;
+    ctx.fill();
+    angle+=sweep;
+  });
+  // buraco
+  ctx.beginPath();
+  ctx.arc(cx,cy,ri,0,Math.PI*2);
+  ctx.fillStyle='#1a1f2e';
+  ctx.fill();
+  // centro
+  ctx.fillStyle='#e2e8f0';
+  ctx.font='bold 16px IBM Plex Mono, monospace';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText(total,cx,cy-8);
+  ctx.font='10px IBM Plex Mono, monospace';
+  ctx.fillStyle='#64748b';
+  ctx.fillText('notas',cx,cy+8);
+
+  // legenda
+  const leg = document.getElementById('donutLegend');
+  leg.innerHTML = vis.map(f=>`
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${f.color}"></div>
+      <span class="legend-name">${f.label}</span>
+      <span class="legend-pct">${fmtPct(f.count/total*100)}</span>
+      <span class="legend-count">(${f.count})</span>
+    </div>`).join('');
+}
+
+function renderRankEquipes(){
+  const dados = todosResult.filter(r=>r.status!=='em rota' && r.equipe!=='—');
+  const map = {};
+  dados.forEach(r=>{
+    if(!map[r.equipe]) map[r.equipe]={qtd:0,val:0,conc:0};
+    map[r.equipe].qtd++;
+    map[r.equipe].val+=parsValor(r.valor);
+    if(r.status==='concluído') map[r.equipe].conc++;
+  });
+  const arr = Object.entries(map).map(([eq,d])=>({eq,...d}));
+  arr.sort((a,b)=>rankByValor?b.val-a.val:b.qtd-a.qtd);
+  const top = arr.slice(0,8);
+  const maxVal = top[0]? (rankByValor?top[0].val:top[0].qtd) : 1;
+
+  document.getElementById('rankEquipes').innerHTML = top.map(t=>`
+    <div class="bar-row">
+      <div class="bar-label" title="${t.eq}">${t.eq}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(rankByValor?t.val:t.qtd)/maxVal*100}%;background:var(--accent3)"></div></div>
+      <div class="bar-val">${rankByValor?fmtVal(t.val):t.qtd+' notas'}</div>
+    </div>`).join('');
+}
+
+function renderRankCidades(dados, totalVal){
+  const map = {};
+  dados.forEach(r=>{
+    const c=r.cidade||'—';
+    if(!map[c]) map[c]=0;
+    map[c]+=parsValor(r.valor);
+  });
+  const arr = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const maxV = arr[0]?arr[0][1]:1;
+  document.getElementById('rankCidades').innerHTML = arr.map(([c,v])=>`
+    <div class="bar-row">
+      <div class="bar-label" title="${c}">${c}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${v/maxV*100}%;background:#22d3ee"></div></div>
+      <div class="bar-val">${fmtVal(v)}</div>
+    </div>`).join('');
+}
+
+function renderExecCidades(dados){
+  const map = {};
+  dados.forEach(r=>{
+    const c=r.cidade||'—';
+    if(!map[c]) map[c]={total:0,conc:0};
+    map[c].total++;
+    if(r.status==='concluído') map[c].conc++;
+  });
+  const arr = Object.entries(map)
+    .map(([c,d])=>({c,...d,pct:d.total?d.conc/d.total*100:0}))
+    .sort((a,b)=>b.pct-a.pct).slice(0,8);
+
+  document.getElementById('execCidades').innerHTML = arr.map(({c,conc,total,pct})=>`
+    <div class="bar-row">
+      <div class="bar-label" title="${c}">${c}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:var(--success)"></div></div>
+      <div class="bar-val">${fmtPct(pct)} (${conc}/${total})</div>
+    </div>`).join('');
+}
+
+</script>
+</body>
+</html>
